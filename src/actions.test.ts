@@ -2,9 +2,9 @@ import { expect, spyOn, test } from "bun:test"
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-import { canRedo, chooseMessage, cycleAgent, cycleChild, exportTranscript, fork, locateMessage, pin, redo, revertBlocker, revertTo } from "./actions"
+import { archive, canRedo, chooseMessage, cycleAgent, cycleChild, exportTranscript, fork, locateMessage, pin, redo, revertBlocker, revertTo } from "./actions"
 import { dialogs } from "./dialog"
-import { agents, api, daemon, openTimeline, setAgents, setTimeline, timeline, workspacePins, type PaseoAgent } from "./paseo"
+import { agents, api, daemon, openTimeline, setAgents, setTimeline, setWorkspaceKinds, timeline, workspacePins, type PaseoAgent } from "./paseo"
 import { agentId, draft, setAgentId, setDraft, setPref, setToast, toast } from "./state"
 
 test('with permissions "prompt", Shift+Tab Plan→Build on Claude asks for the default mode, not Bypass', async () => {
@@ -217,6 +217,31 @@ test("pinning a lone session's workspace asks the daemon and records it; a share
     pinned.mockRestore()
     setAgents({})
     setToast(undefined)
+  }
+})
+
+test("archiving a lone session archives its workspace (asking first for a worktree); a shared workspace archives just the agent", async () => {
+  setAgents({ a: { id: "a", workspaceId: "w1" } as PaseoAgent, b: { id: "b", workspaceId: "w2" } as PaseoAgent, c: { id: "c", workspaceId: "w2" } as PaseoAgent, d: { id: "d", workspaceId: "w3" } as PaseoAgent })
+  setWorkspaceKinds({ w1: "directory", w3: "worktree" })
+  const workspaces = spyOn(daemon, "archiveWorkspace").mockImplementation(async (id) => ({ requestId: "r", workspaceId: id, archivedAt: "2026-01-01T00:00:00Z", error: null }))
+  const agentArchived: string[] = []
+  const ref = spyOn(api.agents, "ref").mockImplementation((id) => ({ archive: async () => void agentArchived.push(String(id)) }) as never)
+  const confirm = spyOn(dialogs, "confirm").mockImplementation(async () => false)
+  try {
+    expect(await archive("a")).toBe(true)
+    expect(await archive("b")).toBe(true)
+    expect(await archive("d")).toBe(false)
+    expect(confirm).toHaveBeenCalledTimes(1)
+    confirm.mockImplementation(async () => true)
+    expect(await archive("d")).toBe(true)
+    expect(workspaces.mock.calls.map(([id]) => id)).toEqual(["w1", "w3"])
+    expect(agentArchived).toEqual(["b"])
+  } finally {
+    workspaces.mockRestore()
+    ref.mockRestore()
+    confirm.mockRestore()
+    setAgents({})
+    setWorkspaceKinds({})
   }
 })
 

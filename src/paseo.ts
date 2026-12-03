@@ -64,26 +64,32 @@ export const [agents, setAgents] = createStore<Record<string, PaseoAgent>>({})
 export const [workspaceTitles, setWorkspaceTitles] = createStore<Record<string, string | null>>({})
 /** Workspace id → when it was pinned (null: not pinned), live; synced with the Paseo app. */
 export const [workspacePins, setWorkspacePins] = createStore<Record<string, string | null>>({})
+/** Workspace id → its kind (a "worktree" one is deleted when archived), live. */
+export const [workspaceKinds, setWorkspaceKinds] = createStore<Record<string, string | null>>({})
 
 async function watchWorkspaces() {
   const by = (entries: PaseoWorkspace[], value: (workspace: PaseoWorkspace) => string | null | undefined) =>
     reconcile(Object.fromEntries(entries.map((workspace) => [workspace.id, value(workspace) ?? null])))
   const title = (workspace: PaseoWorkspace) => workspace.title
   const pinned = (workspace: PaseoWorkspace) => workspace.pinnedAt
+  const kind = (workspace: PaseoWorkspace) => workspace.workspaceKind
   const list = await api.workspaces.list({ filter: { includeBackground: true }, page: { limit: 200 }, subscribe: {} })
   setWorkspaceTitles(by(list.entries, title))
   setWorkspacePins(by(list.entries, pinned))
+  setWorkspaceKinds(by(list.entries, kind))
   list.subscription.subscribe({
-    snapshot: ({ entries }) => (setWorkspaceTitles(by(entries, title)), setWorkspacePins(by(entries, pinned))),
+    snapshot: ({ entries }) => (setWorkspaceTitles(by(entries, title)), setWorkspacePins(by(entries, pinned)), setWorkspaceKinds(by(entries, kind))),
     update(message) {
       if (message.type !== "workspace_update") return
       const update = message.payload
       if (update.kind === "upsert") {
         setWorkspaceTitles(update.workspace.id, title(update.workspace) ?? null)
         setWorkspacePins(update.workspace.id, pinned(update.workspace) ?? null)
+        setWorkspaceKinds(update.workspace.id, kind(update.workspace) ?? null)
       } else {
         setWorkspaceTitles(produce((all) => delete all[update.id]))
         setWorkspacePins(produce((all) => delete all[update.id]))
+        setWorkspaceKinds(produce((all) => delete all[update.id]))
       }
     },
   })

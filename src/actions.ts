@@ -6,7 +6,7 @@ import { copyToClipboard } from "./copy"
 import { dialogs } from "./dialog"
 import { pickBaseBranch } from "./git/branches"
 import { locatePrompt, userRowKeys } from "./messages"
-import { agents, api, daemon, findModel, loadOlder, ownWorkspace, sessionTitle, setWorkspacePins, timeline, workspacePins, type PaseoAgent } from "./paseo"
+import { agents, api, daemon, findModel, loadOlder, ownWorkspace, sessionTitle, setWorkspacePins, timeline, workspaceKinds, workspacePins, type PaseoAgent } from "./paseo"
 import { current, draft, navigate, notify, prefs, setDraft, showError, subagent } from "./state"
 import { toolSummary, type AgentTimelineItem } from "./timeline"
 
@@ -297,6 +297,25 @@ export function openParent() {
   const view = subagent()
   const parent = view?.parentId ?? current()?.labels?.["paseo.parent-agent-id"]
   if (parent) navigate(parent)
+}
+
+/**
+ * Archives a session. One alone in its workspace archives the workspace (and with it the session), like the Paseo app:
+ * archiving just the agent left the workspace listed, and pinned, there. Resolves false if the user backed out.
+ */
+export async function archive(id: string) {
+  const agent = agents[id]
+  const workspace = agent && ownWorkspace(agent)
+  if (!workspace) {
+    await api.agents.ref(id).archive()
+    return true
+  }
+  // The daemon deletes a Paseo worktree it archives (plain directories are kept), as /worktrees warns.
+  const message = `Archive ${sessionTitle(agent) || "this session"}? Its worktree ${agent.cwd} is removed. Uncommitted work there is lost.`
+  if (workspaceKinds[workspace] === "worktree" && !(await dialogs.confirm("Archive session", message, "Archive"))) return false
+  const result = await daemon.archiveWorkspace(workspace)
+  if (result.error) throw new Error(result.error)
+  return true
 }
 
 /** Pins or unpins a session's workspace (synced with the Paseo app); only a session alone in its workspace has one of its own. */

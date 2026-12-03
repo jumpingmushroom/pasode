@@ -4,7 +4,7 @@ import path from "node:path"
 import { createMemo, createSignal, onCleanup, Show } from "solid-js"
 import * as actions from "./actions"
 import { dialog, DialogSelect, type SelectOption } from "./dialog"
-import { active, agents, api, daemon, ownWorkspace, PROVIDERS, sessionTitle, setAgents, waiting, workspacePins, type PaseoAgent } from "./paseo"
+import { active, agents, daemon, ownWorkspace, PROVIDERS, sessionTitle, setAgents, waiting, workspacePins, type PaseoAgent } from "./paseo"
 import { Spinner } from "./session"
 import { agentId, navigate, notify, showError } from "./state"
 import { theme } from "./theme"
@@ -80,10 +80,9 @@ function LiveSessions(props: { onHistory: () => void }) {
           run: (option) => {
             if (confirm() !== option.value) return setConfirm(option.value)
             setConfirm(undefined)
-            api.agents
-              .ref(option.value)
-              .archive()
-              .then(() => agentId() === option.value && navigate(undefined))
+            actions
+              .archive(option.value)
+              .then((archived) => archived && agentId() === option.value && navigate(undefined))
               .catch(showError)
           },
         },

@@ -524,10 +524,9 @@ export function App(props: { initialAgentId?: string }) {
   function archiveCurrent() {
     const agent = current()
     if (!agent) return
-    api.agents
-      .ref(agent.id)
-      .archive()
-      .then(() => navigate(undefined))
+    actions
+      .archive(agent.id)
+      .then((archived) => archived && navigate(undefined))
       .catch(showError)
   }
 
