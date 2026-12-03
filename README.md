@@ -73,11 +73,12 @@ Quitting from a session prints its title and `pasode -s <id>` to continue, like 
 
 - **Sessions**: list grouped Pinned / Running / Today / date (`ctrl+d` twice archives, `ctrl+r` renames, `ctrl+f`
   pins the session's workspace, synced with the Paseo app; `tab` switches to the full history, archived sessions
-  included, with search — opening an archived one restores it), new, worktree (`/worktree` asks for the base branch;
+  included, with search — opening an archived one restores it, workspace included), new, worktree (`/worktree` asks for the base branch;
   enter keeps the default), rename, `/compact`, undo (`ctrl+x u`, rewinds conversation and — on Claude — file
   edits; the message returns to the prompt), redo (resends: Paseo can't restore the old reply), fork (new session
   seeded with a chat-history summary), `/share` (copies a `paseo://` deep link), `/export` (markdown), `/copy`,
-  `/copy-id`, reload, archive, older history (pageup at the top, `/older`), `/resume` (or `/import`) to import a
+  `/copy-id`, reload, archive (a session alone in its workspace archives the workspace too, so it leaves the Paseo
+  app's list and pins; a worktree's directory is removed, so that asks first), older history (pageup at the top, `/older`), `/resume` (or `/import`) to import a
   Claude or Codex session started outside Paseo. New sessions start as **Build** with permissions bypassed (Claude
   Bypass / Codex Full Access; `"permissions": "prompt"` keeps the provider default); `shift+tab` switches to Plan.
 - **Messages** (`ctrl+x g`): every user message of the session, loaded or not; typing searches the whole history.
