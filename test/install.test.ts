@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
@@ -32,7 +32,7 @@ beforeAll(() => {
 })
 afterAll(() => server.stop(true))
 
-// macOS runs `curl … | sh` with bash in POSIX mode; Debian and Ubuntu with dash.
+// Some systems run `curl … | sh` with bash in POSIX mode; Debian and Ubuntu with dash.
 const shells = [["sh"], ...(Bun.which("bash") ? [["bash", "--posix"]] : [])]
 
 async function install(dir: string, env: Record<string, string> = {}, shell = ["sh"]) {
@@ -82,4 +82,15 @@ test("a checksum mismatch or a missing release fails and leaves the installed pa
   expect(offline.stderr).toContain("couldn't reach")
   expect(readFileSync(path.join(dir, "pasode"), "utf8")).toBe("fake pasode 1.0.0")
   expect(readdirSync(dir)).toEqual(["pasode"])
+})
+
+test("on a Mac it says there is no build and installs nothing", async () => {
+  const fake = path.join(root, "mac")
+  mkdirSync(fake)
+  writeFileSync(path.join(fake, "uname"), "#!/bin/sh\necho Darwin\n", { mode: 0o755 })
+  const dir = path.join(root, "mac-bin")
+  const result = await install(dir, { PATH: `${fake}:${process.env.PATH}` })
+  expect(result).toMatchObject({ code: 1, stdout: "" })
+  expect(result.stderr).toContain("no Mac build")
+  expect(existsSync(dir)).toBe(false)
 })

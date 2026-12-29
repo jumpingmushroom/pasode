@@ -13,7 +13,7 @@ fail() {
 }
 
 case $(uname -s) in
-  Darwin) os=darwin ;;
+  Darwin) fail "releases have no Mac build; run pasode from source, see https://github.com/jumpingmushroom/pasode#readme" ;;
   Linux) os=linux ;;
   *) fail "no pasode build for $(uname -s)" ;;
 esac
@@ -54,8 +54,7 @@ expected=$(awk -v asset="$asset" '$2 == asset { print $1 }' "$tmp/SHA256SUMS")
 actual=$(sha256 "$tmp/$asset" | awk '{ print $1 }')
 [ -n "$expected" ] && [ "$expected" = "$actual" ] || fail "$asset doesn't match the SHA256SUMS of $tag"
 
-# Unpack next to the target, then rename over it: a running pasode keeps its file, and macOS never sees a
-# signed binary change in place.
+# Unpack next to the target, then rename over it: a running pasode keeps its file.
 mkdir -p "$dir" || fail "couldn't create $dir"
 { gunzip -c "$tmp/$asset" >"$part" && chmod 755 "$part" && mv -f "$part" "$dir/pasode"; } || fail "couldn't write $dir/pasode"
 echo "pasode ${tag#v} installed to $dir/pasode"

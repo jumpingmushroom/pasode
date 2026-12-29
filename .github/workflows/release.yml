@@ -29,49 +29,37 @@ jobs:
 
   build:
     needs: test
-    strategy:
-      matrix:
-        include:
-          - runner: ubuntu-latest
-            targets: bun-linux-arm64 bun-linux-x64
-          # Cross-compiled darwin-x64 keeps Bun's own (no longer valid) signature, so the Mac binaries are built on a Mac.
-          - runner: macos-latest
-            targets: bun-darwin-arm64 bun-darwin-x64
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
-      - run: bun install --frozen-lockfile --os='*' --cpu='*'
-      - run: bun run build ${{ matrix.targets }}
+      - run: bun install --frozen-lockfile --cpu='*'
+      - run: bun run build bun-linux-arm64 bun-linux-x64
       - uses: actions/upload-artifact@v7
         with:
-          name: dist-${{ runner.os }}
+          name: dist
           path: |
             dist/*.gz
             dist/SHA256SUMS
 
-  # Every binary must start on its own platform before anything is published; on macOS its signature must verify too.
+  # Every binary must start on its own platform before anything is published.
   verify:
     needs: build
     strategy:
       matrix:
         include:
-          - { runner: ubuntu-latest, artifact: dist-Linux, asset: pasode-linux-x64 }
-          - { runner: ubuntu-24.04-arm, artifact: dist-Linux, asset: pasode-linux-arm64 }
-          - { runner: macos-latest, artifact: dist-macOS, asset: pasode-darwin-arm64 }
-          - { runner: macos-15-intel, artifact: dist-macOS, asset: pasode-darwin-x64 }
+          - { runner: ubuntu-latest, asset: pasode-linux-x64 }
+          - { runner: ubuntu-24.04-arm, asset: pasode-linux-arm64 }
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: ${{ matrix.artifact }}
+          name: dist
           path: dist
       - run: gunzip -c dist/${{ matrix.asset }}.gz > pasode && chmod +x pasode
-      - if: runner.os == 'macOS'
-        run: codesign --verify --strict --verbose=2 pasode && codesign --display --verbose=2 pasode
       - run: |
           version=$(./pasode --version)
           expected=$(node -p 'require("./package.json").version')
@@ -94,14 +82,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          pattern: dist-*
-          path: artifacts
-      - name: Assemble the assets
-        run: |
-          mkdir release
-          cp artifacts/*/*.gz release/
-          sort -k2 artifacts/*/SHA256SUMS > release/SHA256SUMS
-          cd release && sha256sum -c SHA256SUMS && ls -l
+          name: dist
+          path: release
+      - run: cd release && sha256sum -c SHA256SUMS && ls -l
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}

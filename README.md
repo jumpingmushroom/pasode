@@ -6,7 +6,7 @@ steer here are the same ones the Paseo desktop and mobile apps show, live. Claud
 Built on OpenTUI + Solid (OpenCode's UI stack) and `@getpaseo/client`; much of the UI is ported from
 OpenCode (MIT). Plugins live in [`custom-plugins/`](custom-plugins).
 
-Install (macOS or Linux, arm64 or x64; no Bun or source checkout needed):
+Install (Linux, arm64 or x64; no Bun or source checkout needed; on a Mac, run from source as below):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/jumpingmushroom/pasode/main/install.sh | sh
@@ -200,9 +200,8 @@ git tag -a v0.4.0 -m "What changed"   # the tag message becomes the release note
 git push origin main v0.4.0
 ```
 
-The workflow fails unless the tag matches `package.json`, runs the typecheck and tests, builds the Linux binaries on Linux
-and the macOS ones on a Mac (so they carry a valid signature for Apple Silicon), starts each binary on its own
-platform (and verifies the macOS signatures), then publishes the release as latest with `pasode-<os>-<arch>.gz` and
+The workflow fails unless the tag matches `package.json`, runs the typecheck and tests, builds the Linux binaries (there
+are no Mac builds), starts each one on its own platform and checks that its themes load, then publishes the release as latest with `pasode-<os>-<arch>.gz` and
 `SHA256SUMS`, the assets `/update`, `pasode update` and `install.sh` read. A lightweight tag gets GitHub's generated notes.
 Run the workflow by hand (Actions → release → Run workflow) for a dry run that builds and checks without publishing.
 `bun run build [targets]` still builds locally into `dist/`.
