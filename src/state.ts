@@ -62,7 +62,7 @@ const defaults: Prefs = {
   thinking: config.session?.thinking ?? "show",
   markdown: config.session?.markdown ?? "rendered",
   scrollbar: config.session?.scrollbar ?? false,
-  images: config.session?.image_preview ?? false,
+  images: config.session?.image_preview ?? true,
   newLocation: config.session?.new_location ?? "launch",
   permissions: config.session?.permissions ?? "bypass",
   grouping: config.session?.grouping ?? "auto",
