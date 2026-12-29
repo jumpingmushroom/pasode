@@ -100,8 +100,9 @@ Quitting from a session prints its title and `pasode -s <id>` to continue, like 
   On the home screen this registers the directory as a Paseo project, since terminals belong to a workspace.
 - **Navigation**: jump to message (`ctrl+x g`), previous/next message (`ctrl+x [` / `]`), first/last, last user
   message, page up/down, previous/next child session (`ctrl+x ←` / `→`).
-- **Prompt**: only what Paseo takes: the typed text, sent as-is, plus native image attachments (`ctrl+v` or a pasted
-  image path; thumbnails above the input, click or backspace-on-empty removes). `/` completion anywhere in the text
+- **Prompt**: only what Paseo takes: the typed text, sent as-is, plus native image attachments (a pasted image
+  path, or `ctrl+v`, which pastes the clipboard's image or text on macOS and on Linux under Wayland or X11; thumbnails
+  above the input, click or backspace-on-empty removes). `/` completion anywhere in the text
   (ours plus the provider's commands and skills, on the home screen too; a typed `/rename <name>` is ours, so
   the Paseo title changes, not only Claude Code's own session name), `@` completes workspace paths and inserts them
   quoted (plain text, like the Paseo app), `$EDITOR` (`ctrl+x e`), mid-turn messages steer the turn. ↑/↓ recall the
