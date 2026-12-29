@@ -1,8 +1,11 @@
+import { existsSync } from "node:fs"
+import path from "node:path"
 import type { AgentPermissionRequest, AgentPermissionResponse, ToolCallDetail } from "@getpaseo/protocol/agent-types"
 import { RGBA, SyntaxStyle, TextAttributes, type InputRenderable } from "@opentui/core"
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/solid"
 import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, Show, Switch, type JSX } from "solid-js"
 import { unwrap } from "solid-js/store"
+import { fetchImage } from "./attachments"
 import { dialog, truncate } from "./dialog"
 import type { Mark } from "./paseo"
 import { spinnerTick } from "./prompt/spinner"
@@ -205,10 +208,7 @@ function TranscriptEntry(props: { index: number; transcript: TranscriptProps; th
           <text fg={theme.text}>{collapseForkContext(message().text)}</text>
           <Show when={attachments().length}>
             <box flexDirection="row" paddingTop={1} gap={1} flexWrap="wrap">
-              <For each={attachments()}>{(attachment) => <text>
-                <span style={{ bg: theme.accent, fg: theme.backgroundPanel, bold: true }}> file </span>
-                <span style={{ bg: theme.backgroundElement, fg: theme.textMuted }}>{` ${attachment.name ?? "clipboard"} `}</span>
-              </text>}</For>
+              <For each={attachments()}>{(attachment) => <FileChip name={attachment.name ?? "clipboard"} />}</For>
             </box>
           </Show>
           <Show when={props.transcript.timestamps}><text marginTop={1} fg={theme.textMuted}>{timestampLabel(props.transcript.times[props.index]!)}</text></Show>
@@ -216,10 +216,7 @@ function TranscriptEntry(props: { index: number; transcript: TranscriptProps; th
       </box>
     }</Match>
     <Match when={item().type === "assistant_message" && imageFile((item() as Extract<AgentTimelineItem, { type: "assistant_message" }>).text)}>{(file) =>
-      <Show when={props.transcript.images} fallback={<box paddingLeft={3} flexShrink={0}><text>
-        <span style={{ bg: theme.accent, fg: theme.backgroundPanel, bold: true }}> file </span>
-        <span style={{ bg: theme.backgroundElement, fg: theme.textMuted }}>{` ${file().split("/").at(-1)} `}</span>
-      </text></box>}>
+      <Show when={props.transcript.images} fallback={<box paddingLeft={3} flexShrink={0}><FileChip name={path.basename(file())} /></box>}>
         <box paddingLeft={1} flexShrink={0}><SessionImages attachments={[{ mimeType: "image", path: file() }]} /></box>
       </Show>
     }</Match>
@@ -247,6 +244,14 @@ function TranscriptEntry(props: { index: number; transcript: TranscriptProps; th
   </Switch>
 }
 
+function FileChip(props: { name: string; note?: string }) {
+  return <text>
+    <span style={{ bg: theme.accent, fg: theme.backgroundPanel, bold: true }}> file </span>
+    <span style={{ bg: theme.backgroundElement, fg: theme.textMuted }}>{` ${props.name} `}</span>
+    <Show when={props.note}><span style={{ fg: theme.textMuted }}> {props.note}</span></Show>
+  </text>
+}
+
 // Ported from OpenCode 2.0.26 routes/session/index.tsx SessionImages (MIT); see render/OPENCODE-LICENSE.
 function SessionImages(props: { attachments: { mimeType: string; data?: string; name?: string; path?: string }[] }) {
   const dimensions = useTerminalDimensions()
@@ -257,12 +262,19 @@ function SessionImages(props: { attachments: { mimeType: string; data?: string; 
     <box flexDirection="row" flexShrink={0} paddingTop={1} paddingLeft={2} paddingRight={2} paddingBottom={1} gap={1}>
       <For each={visible()}>{(attachment) => {
         const [failed, setFailed] = createSignal(false)
-        const source = attachment.path ?? Uint8Array.from(Buffer.from(attachment.data!, "base64"))
-        return <box width={height() * 2} height={height()} flexBasis={height() * 2} flexShrink={1} alignItems="center" justifyContent="center">
-          <Show when={!failed()} fallback={<text>No preview</text>}>
-            <image source={source} fit="cover" protocol="auto" width="100%" height="100%" onError={() => setFailed(true)} />
-          </Show>
-        </box>
+        // An agent's image lives on the daemon's machine, which may not be this one.
+        const remote = attachment.path && !existsSync(attachment.path) ? attachment.path : undefined
+        const [source, setSource] = createSignal(remote ? undefined : attachment.path ?? Uint8Array.from(Buffer.from(attachment.data!, "base64")))
+        if (remote) fetchImage(remote).then(setSource, () => setFailed(true))
+        return <Show when={!remote || !failed()} fallback={<FileChip name={path.basename(remote!)} note="No preview" />}>
+          <box width={height() * 2} height={height()} flexBasis={height() * 2} flexShrink={1} alignItems="center" justifyContent="center">
+            <Show when={!failed()} fallback={<text>No preview</text>}>
+              <Show when={source()} fallback={<Spinner>Loading</Spinner>}>{(loaded) =>
+                <image source={loaded()} fit="cover" protocol="auto" width="100%" height="100%" onError={() => setFailed(true)} />
+              }</Show>
+            </Show>
+          </box>
+        </Show>
       }}</For>
       <Show when={images().length > visible().length}>
         <box width={8} height={height()} flexShrink={1} alignItems="center" justifyContent="center">

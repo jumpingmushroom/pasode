@@ -125,9 +125,11 @@ Quitting from a session prints its title and `pasode -s <id>` to continue, like 
   lists, creates, pauses/resumes, runs once, deletes and shows logs of schedules; `/heartbeat` makes the open
   session a heartbeat target on a cron cadence. Both run in the daemon and keep firing after pasode exits.
 - **Rendering**: OpenCode 2.0.26's transcript: collapsed activity groups by `verbosity`, reasoning, tool blocks,
-  colored unified/split diffs, image thumbnails (sent images and images tools return), `Build · model · time · tok/s`
-  turn footers, timestamps, permission / plan / question prompts (with free-text "Other…"). Like OpenCode, only the
-  newest 40 transcript rows mount; scrolling up, pageup, jumps and `ctrl+g` mount older ones (60 at a time).
+  colored unified/split diffs, image thumbnails (sent images and images tools return; off by default,
+  `session.image_preview` or `/settings` turns them on; a tool's image that isn't on this machine is fetched from the
+  daemon, up to 10 MiB each), `Build · model · time · tok/s` turn footers, timestamps, permission / plan / question
+  prompts (with free-text "Other…"). Like OpenCode, only the newest 40 transcript rows mount; scrolling up, pageup,
+  jumps and `ctrl+g` mount older ones (60 at a time).
   Messages between agents show as "from <sender>". Spinners share one clock at half OpenCode's frame rate.
 - **View/System**: theme switcher with live preview (`ctrl+x t`), sidebar (`ctrl+b`), help with every keybind id
   (`ctrl+x h`), `/status` (daemon, its config, providers, plugins; `d` provider diagnostics, `r` restart the daemon,

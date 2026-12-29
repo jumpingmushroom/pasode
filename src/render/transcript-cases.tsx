@@ -3,8 +3,12 @@ import { CodeRenderable, DiffRenderable, ImageRenderable, MarkdownRenderable, ty
 import type { TestRendererSetup } from "@opentui/core/testing"
 import { testRender } from "@opentui/solid"
 import { afterEach, expect, spyOn, test } from "bun:test"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
 import { createSignal } from "solid-js"
 import { createStore, produce } from "solid-js/store"
+import { daemon } from "../paseo"
 import { Transcript, type TranscriptProps, type TranscriptRef } from "../session"
 import { theme } from "../theme"
 import { timestampLabel } from "./helpers"
@@ -153,6 +157,84 @@ test("broken byte-backed images fall back to No preview without losing their chi
   expect(screen.captureCharFrame()).toContain("No preview")
   expect(screen.captureCharFrame()).toContain("file  clipboard")
   expect(descendants(screen.renderer.root).some((node) => node instanceof ImageRenderable)).toBe(false)
+})
+
+const agentImage = (file: string): AgentTimelineItem => ({ type: "assistant_message", text: `![Image](file://${file})` })
+const imagesOnScreen = () => descendants(screen!.renderer.root).filter((node): node is ImageRenderable => node instanceof ImageRenderable)
+const readResult = (file: string, bytes: Uint8Array) => ({ bytes, mime: "image/png", size: bytes.length, path: file, kind: "image" as const, modifiedAt: "" })
+
+test("an agent image on this machine renders from its path without asking the daemon", async () => {
+  const read = spyOn(daemon, "readFile").mockRejectedValue(new Error("not expected"))
+  const dir = mkdtempSync(path.join(os.tmpdir(), "pasode-image-"))
+  try {
+    const file = path.join(dir, "local.png")
+    writeFileSync(file, Buffer.from(png, "base64"))
+    screen = await testRender(() => <Transcript {...defaults} rows={[agentImage(file)]} times={[1000]} />, { width: 90, height: 32 })
+    await flush()
+    expect(imagesOnScreen().map((image) => image.source)).toEqual([file])
+    expect(imagesOnScreen()[0]!.image).not.toBeNull()
+    expect(read).not.toHaveBeenCalled()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("a remote agent image shows a loading state, then the daemon's bytes, fetched once across re-renders and remounts", async () => {
+  const file = "/remote/paseo-attachments/once.png"
+  const bytes = Uint8Array.from(Buffer.from(png, "base64"))
+  const { promise, resolve } = Promise.withResolvers<ReturnType<typeof readResult>>()
+  const read = spyOn(daemon, "readFile").mockReturnValue(promise)
+  const [images, setImages] = createSignal(false)
+  const [rows, setRows] = createStore<AgentTimelineItem[]>([agentImage(file)])
+  screen = await testRender(() => <Transcript {...defaults} rows={rows} times={[1000, 2000]} images={images()} />, { width: 90, height: 32 })
+  await flush()
+  expect(screen.captureCharFrame()).toContain("file  once.png")
+  expect(read).not.toHaveBeenCalled()
+
+  setImages(true)
+  await flush()
+  expect(screen.captureCharFrame()).toContain("Loading")
+  // The daemon only reads inside the request's cwd, so that is the image's own folder.
+  expect(read.mock.calls).toEqual([["/remote/paseo-attachments", file, undefined, 10 * 1024 * 1024]])
+
+  resolve(readResult(file, bytes))
+  await promise
+  await flush()
+  expect(imagesOnScreen().map((image) => image.source)).toEqual([bytes])
+  expect(imagesOnScreen()[0]!.image).not.toBeNull()
+  expect(screen.captureCharFrame()).not.toContain("Loading")
+
+  setRows(produce((all) => void all.push({ type: "assistant_message", text: "Next" })))
+  screen.resize(70, 24)
+  await flush()
+  setImages(false)
+  await flush()
+  setImages(true)
+  await flush()
+  await flush()
+  expect(imagesOnScreen()).toHaveLength(1)
+  expect(read).toHaveBeenCalledTimes(1)
+})
+
+test("a failed or undecodable remote image keeps its filename, and a later mount tries again", async () => {
+  const read = spyOn(daemon, "readFile").mockRejectedValueOnce(new Error("File is too large to display"))
+  const file = "/remote/paseo-attachments/fails.png"
+  const [images, setImages] = createSignal(true)
+  screen = await testRender(() => <Transcript {...defaults} rows={[agentImage(file)]} times={[1000]} images={images()} />, { width: 90, height: 32 })
+  await flush()
+  await flush()
+  expect(screen.captureCharFrame()).toContain("file  fails.png  No preview")
+  expect(screen.captureCharFrame()).not.toContain("Loading")
+  expect(read).toHaveBeenCalledTimes(1)
+
+  read.mockResolvedValueOnce(readResult(file, new TextEncoder().encode("not an image")))
+  setImages(false)
+  await flush()
+  setImages(true)
+  await flush()
+  await flush()
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(screen.captureCharFrame()).toContain("file  fails.png  No preview")
 })
 
 test("thinking hide collapses reasoning, show renders full muted reasoning; redacted-only renders nothing", async () => {

@@ -1,4 +1,6 @@
+import path from "node:path"
 import { kvGet, kvSet } from "./config"
+import { daemon } from "./paseo"
 import type { AgentTimelineItem } from "./timeline"
 
 type Image = { data: string; mimeType: string }
@@ -28,4 +30,36 @@ export function attachmentsOf(row: Extract<AgentTimelineItem, { type: "user_mess
   if (sent) return sent.map((image) => ({ mimeType: image.mimeType, data: image.data }))
   const saved = kvGet<Record<string, string[]>>("attachments", {})
   return (ids.map((id) => saved[id]).find(Boolean) ?? []).map((mimeType) => ({ mimeType }))
+}
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024
+const FETCHED_BUDGET = 64 * 1024 * 1024
+/** Images read from the daemon by path, least recently used first; `size` is 0 while loading. */
+const fetched = new Map<string, { bytes: Promise<Uint8Array>; size: number }>()
+
+/** The bytes of an image on the daemon's machine. A failure isn't kept, so the next mount tries again. */
+export function fetchImage(file: string) {
+  // The daemon refuses paths outside the request's cwd, and stores agent images outside the session's.
+  const image = fetched.get(file) ?? {
+    size: 0,
+    bytes: daemon.readFile(path.dirname(file), file, undefined, MAX_IMAGE_BYTES).then(
+      ({ bytes }) => {
+        image.size = bytes.length
+        let total = [...fetched.values()].reduce((sum, { size }) => sum + size, 0)
+        for (const [oldest, { size }] of fetched) {
+          if (total <= FETCHED_BUDGET) break
+          fetched.delete(oldest)
+          total -= size
+        }
+        return bytes
+      },
+      (error) => {
+        fetched.delete(file)
+        throw error
+      },
+    ),
+  }
+  fetched.delete(file)
+  fetched.set(file, image)
+  return image.bytes
 }
