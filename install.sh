@@ -1,10 +1,10 @@
 #!/bin/sh
 # Installs or updates pasode from its GitHub releases; rerun it to update.
-#   curl -fsSL https://raw.githubusercontent.com/ragokan/pasode/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/jumpingmushroom/pasode/main/install.sh | sh
 # PASODE_INSTALL_DIR: where pasode goes (default ~/.local/bin). PASODE_VERSION: a release to pin, e.g. 0.4.0 (default latest).
 set -eu
 
-releases=${PASODE_RELEASES:-https://github.com/ragokan/pasode/releases} # overridable for tests and mirrors
+releases=${PASODE_RELEASES:-https://github.com/jumpingmushroom/pasode/releases} # overridable for tests and mirrors
 dir=${PASODE_INSTALL_DIR:-$HOME/.local/bin}
 
 fail() {

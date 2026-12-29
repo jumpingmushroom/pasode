@@ -2,7 +2,7 @@ import { chmodSync, renameSync } from "node:fs"
 import pkg from "../package.json"
 import { notify } from "./state"
 
-const RELEASES = "https://api.github.com/repos/ragokan/pasode/releases/latest"
+const RELEASES = "https://api.github.com/repos/jumpingmushroom/pasode/releases/latest"
 /** Release binaries run from Bun's embedded filesystem; a source checkout runs under `bun`. */
 export const compiled = Bun.main.startsWith("/$bunfs/")
 const asset = `pasode-${process.platform}-${process.arch}.gz`

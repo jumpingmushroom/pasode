@@ -26,7 +26,7 @@ const release = (tag: string): Release => ({
 test("only a higher release version counts as an update", async () => {
   const [major, minor, patch] = pkg.version.split(".").map(Number) as [number, number, number]
   for (const [tag, newer] of [[`v${major}.${minor}.${patch + 1}`, true], [`v${major}.${minor + 1}.0`, true], [`v${pkg.version}`, false], ["v0.0.1", false]] as const) {
-    github({ "https://api.github.com/repos/ragokan/pasode/releases/latest": JSON.stringify(release(tag)) })
+    github({ "https://api.github.com/repos/jumpingmushroom/pasode/releases/latest": JSON.stringify(release(tag)) })
     expect((await newerRelease())?.tag_name).toBe(newer ? tag : undefined)
     fetchMock?.mockRestore()
   }
@@ -49,7 +49,7 @@ test("install swaps in the binary only when it matches the release checksums", a
   expect(existsSync(`${target}.update`)).toBe(false)
 })
 
-const latest = "https://api.github.com/repos/ragokan/pasode/releases/latest"
+const latest = "https://api.github.com/repos/jumpingmushroom/pasode/releases/latest"
 
 test("pasode update installs a newer release over the binary and reports old -> new", async () => {
   const target = path.join(dir, "pasode-cli")

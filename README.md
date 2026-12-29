@@ -9,7 +9,7 @@ OpenCode (MIT). Plugins live in [`custom-plugins/`](custom-plugins).
 Install (macOS or Linux, arm64 or x64; no Bun or source checkout needed):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ragokan/pasode/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/jumpingmushroom/pasode/main/install.sh | sh
 ```
 
 It downloads the latest release's binary for this machine, checks it against the release's `SHA256SUMS`, and renames it
@@ -22,8 +22,9 @@ pasode mentions newer releases when it opens; `/update` installs one and restart
 and exits non-zero if it can't update (GitHub unreachable, checksum mismatch, or a source checkout). `pasode --version`
 (or `-v`) prints just the version. Any other argument than these, `-h`, or a session ID prints the usage and exits 1.
 
-**Coming from 0.3.0 or older:** those versions don't have `pasode update` (they take `update` as a session ID and open
-the TUI), so update them once with the `install.sh` line above; 0.4.0 and newer update with `pasode update`.
+**Coming from 0.4.1 or older:** those versions look for updates in a repository that no longer exists (and 0.3.0 and older
+don't have `pasode update` at all), so update them once with the `install.sh` line above; 0.4.2 and newer update with
+`pasode update`.
 
 Or run from source:
 

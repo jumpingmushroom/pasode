@@ -50,8 +50,8 @@ test("ZeroSub accounts reuse the window format and mark the account the session 
         { id: "five_hour", label: "5-hour", usedPercent: 22.4, resetsAt: new Date(now + (2 * 60 + 13) * 60_000).toISOString() },
         { id: "seven_day_fable", label: "Weekly · Fable", usedPercent: 0, resetsAt: null },
       ] } },
-      { id: "claude-2", family: "claude", label: "okan", usage: null },
-      { id: "codex-main", family: "codex", label: "okan", usage: { windows: [
+      { id: "claude-2", family: "claude", label: "alex", usage: null },
+      { id: "codex-main", family: "codex", label: "alex", usage: { windows: [
         { id: "primary", label: "Weekly", usedPercent: 40, resetsAt: new Date(now + (3 * 24 + 22) * 3_600_000).toISOString() },
       ] } },
     ],
@@ -59,15 +59,15 @@ test("ZeroSub accounts reuse the window format and mark the account the session 
   }
   expect(zeroSubAccounts(state, "agent-1", now)).toEqual([
     { id: "claude-main", family: "claude", label: "development", current: true, windows: [{ countdown: "2h13m", percent: "22%" }] },
-    { id: "claude-2", family: "claude", label: "okan", current: false, windows: [] },
-    { id: "codex-main", family: "codex", label: "okan", current: false, windows: [{ countdown: "3d22h", percent: "40%" }] },
+    { id: "claude-2", family: "claude", label: "alex", current: false, windows: [] },
+    { id: "codex-main", family: "codex", label: "alex", current: false, windows: [{ countdown: "3d22h", percent: "40%" }] },
   ])
   expect(zeroSubAccounts(state, undefined, now).some((account) => account.current)).toBe(false)
 })
 
 const windows = [{ id: "5h", label: "5h", usedPct: 22.4, resetsAt: new Date(now + (2 * 60 + 13) * 60_000).toISOString() }]
 const entry = (report: UsageReportEntry["report"], extra: Partial<UsageReportEntry> = {}): UsageReportEntry => ({
-  id: "claude:a", sourceId: "claude", sourceLabel: "Claude", account: { label: "okan" }, fetchedAt: new Date(now).toISOString(), report, ...extra,
+  id: "claude:a", sourceId: "claude", sourceLabel: "Claude", account: { label: "alex" }, fetchedAt: new Date(now).toISOString(), report, ...extra,
 })
 
 test("a usage report shows its live windows", () => {
@@ -87,7 +87,7 @@ test("a failing poll shows the daemon's last successful windows, marked stale; w
 test("several accounts of one source list by account label", () => {
   const second = entry({ status: "available", windows }, { id: "claude:b", account: {} })
   expect(reportAccounts([entry({ status: "available", windows }), second], now)).toEqual([
-    { id: "claude:a", label: "okan", current: false, windows: [{ countdown: "2h13m", percent: "22%" }] },
+    { id: "claude:a", label: "alex", current: false, windows: [{ countdown: "2h13m", percent: "22%" }] },
     { id: "claude:b", label: "Claude", current: false, windows: [{ countdown: "2h13m", percent: "22%" }] },
   ])
 })
