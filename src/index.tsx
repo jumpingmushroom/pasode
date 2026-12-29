@@ -52,7 +52,7 @@ const loaded = daemonReady.then(() => Bun.sleep(0)).then(() =>
     import("./state"),
     import("./update"),
     Promise.all([import("./state"), import("./theme"), import("./themes")]).then(([{ prefs }, { applyTheme }, { loadTheme }]) =>
-      loadTheme(prefs.theme, prefs.themeMode).then(applyTheme, () => {}),
+      loadTheme(prefs.theme, prefs.themeMode).then(applyTheme, (error: unknown) => error),
     ),
   ]),
 )
@@ -65,7 +65,7 @@ try {
   process.exit(1)
 }
 // `update.installed` is a live binding the /update command flips; keep the namespaces.
-const [{ render }, { App }, { sessionEpilogue }, { rendererOptions }, state, update] = await loaded
+const [{ render }, { App }, { sessionEpilogue }, { rendererOptions }, state, update, themeError] = await loaded
 
 await render(() => <App initialAgentId={arg} />, {
   ...rendererOptions,
@@ -76,4 +76,6 @@ await render(() => <App initialAgentId={arg} />, {
     void disconnect().finally(() => (update.installed ? update.relaunch(id) : process.exit(0)))
   },
 })
-void update.checkForUpdate()
+if (themeError) state.showError(themeError)
+// There is one toast at a time: let a theme error have its 6 s before a newer release is mentioned.
+setTimeout(() => void update.checkForUpdate(), themeError ? 6000 : 0)

@@ -1,7 +1,8 @@
 # OpenCode themes
 
 Only `v2/opencode.json` from OpenCode v2.0.26 (`packages/tui/src/theme/assets`) ships built in; other
-themes load from `~/.config/{opencode,pasode}/themes`.
+themes load from `~/.config/{opencode,pasode}/themes`. `index.ts` imports it, so the compiled binary contains it.
+The default, `monokai-pro-ristretto`, is `ristretto` in `src/theme.ts` unless a file of that name exists.
 
 Legacy hue migration and OKLCH helpers are ported from `packages/theme/src/tui`.
 Resolution follows its mode selection, state expansion, dialog contextualization,

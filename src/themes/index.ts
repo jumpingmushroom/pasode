@@ -3,43 +3,56 @@ import { RGBA } from "@opentui/core"
 import { readdir } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import type { ThemeColors } from "../theme"
+import { defaultTheme, ristretto, type ThemeColors } from "../theme"
+import opencode from "./assets/v2/opencode.json"
 import { tint } from "./color"
 
 type Mode = "dark" | "light"
 type ThemeSource = "builtin" | "opencode" | "pasode"
-type ThemeEntry = { name: string; source: ThemeSource; path: string }
+type ThemeEntry = { name: string; source: ThemeSource; path?: string; read: () => Promise<unknown> }
 
-async function discoverThemes(): Promise<ThemeEntry[]> {
-  const themes = new Map<string, ThemeEntry>()
+/** `onError` hears about a user directory that exists but can't be read; the other sources still load. */
+async function discoverThemes(onError: (error: unknown) => void = () => {}): Promise<ThemeEntry[]> {
+  // Imported, not read from disk: the compiled binary only contains what the bundler sees.
+  const themes = new Map<string, ThemeEntry>([["opencode", { name: "opencode", source: "builtin", read: async () => opencode }]])
   const directories: [ThemeSource, string][] = [
-    ["builtin", join(import.meta.dir, "assets/v2")],
     ["opencode", join(homedir(), ".config/opencode/themes")],
     ["pasode", join(homedir(), ".config/pasode/themes")],
   ]
   for (const [source, directory] of directories) {
     const files = await readdir(directory, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT" && source !== "builtin") return []
-      throw error
+      if (error.code !== "ENOENT") onError(error)
+      return []
     })
     for (const file of files) {
       if (!file.name.endsWith(".json") || (!file.isFile() && !file.isSymbolicLink())) continue
       const name = file.name.slice(0, -5)
-      themes.set(name, { name, source, path: join(directory, file.name) })
+      const path = join(directory, file.name)
+      themes.set(name, { name, source, path, read: () => Bun.file(path).json() })
     }
   }
   return [...themes.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
-export async function listThemes(): Promise<{ name: string; source: ThemeSource }[]> {
-  return (await discoverThemes()).map(({ name, source }) => ({ name, source }))
+export async function listThemes(onError?: (error: unknown) => void): Promise<{ name: string; source: ThemeSource }[]> {
+  return (await discoverThemes(onError)).map(({ name, source }) => ({ name, source }))
 }
 
 export async function loadTheme(name: string, mode: Mode): Promise<ThemeColors> {
-  const entry = (await discoverThemes()).find((entry) => entry.name === name)
-  if (!entry) throw new Error(`Unknown theme: ${name}`)
-  return resolveThemeJson(await Bun.file(entry.path).json(), mode)
+  const unreadable: string[] = []
+  const entry = (await discoverThemes((error) => unreadable.push(message(error)))).find((entry) => entry.name === name)
+  if (!entry) {
+    if (name === defaultTheme) return ristretto // compiled in as colors, so it needs no file
+    throw new Error([`Unknown theme: ${name}`, ...unreadable].join("\n"))
+  }
+  try {
+    return resolveThemeJson(await entry.read(), mode)
+  } catch (error) {
+    throw new Error(`Theme ${name} (${entry.path ?? entry.source}): ${message(error)}`)
+  }
 }
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)

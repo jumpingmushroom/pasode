@@ -212,7 +212,7 @@ export function App(props: { initialAgentId?: string }) {
   }
 
   async function openThemes() {
-    const themes = await listThemes().catch((error) => (showError(error), []))
+    const themes = await listThemes(showError)
     const original = prefs.theme
     let chosen = false
     const preview = (name: string) => loadTheme(name, prefs.themeMode).then(applyTheme, showError)

@@ -2,6 +2,7 @@ import { createSignal } from "solid-js"
 import { createStore } from "solid-js/store"
 import { config, kvGet, kvSet } from "./config"
 import { agents, api, openTimeline, type PaseoAgent } from "./paseo"
+import { defaultTheme } from "./theme"
 
 /** App state shared by the UI and plugins. */
 export const [agentId, setAgentId] = createSignal<string>()
@@ -73,7 +74,7 @@ const defaults: Prefs = {
   sidebarWidth: config.session?.sidebarWidth ?? 30,
   diffs: config.session?.diffs ?? "auto",
   diffWrap: "word",
-  theme: config.theme?.name ?? "monokai-pro-ristretto",
+  theme: config.theme?.name ?? defaultTheme,
   themeMode: config.theme?.mode ?? "dark",
   animations: config.animations ?? true,
   mouse: config.mouse ?? true,

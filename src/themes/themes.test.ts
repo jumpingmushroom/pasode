@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { RGBA } from "@opentui/core"
-import { mkdtemp, mkdir, readdir, rm } from "node:fs/promises"
+import { mkdtemp, mkdir, readdir, rm, symlink } from "node:fs/promises"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 import { ristretto } from "../theme"
@@ -169,4 +169,68 @@ test("discovery applies builtin < opencode < pasode precedence, then loads by fi
   } finally {
     await rm(home, { recursive: true, force: true })
   }
+})
+
+/** Runs `body` (listThemes/loadTheme in scope) with a home whose ~/.config/{opencode,pasode}/themes `setup` filled. */
+async function inHome(setup: (config: string) => Promise<unknown>, body: string) {
+  const home = await mkdtemp(join(tmpdir(), "pasode-themes-"))
+  try {
+    await setup(join(home, ".config"))
+    const script = `
+      import { listThemes, loadTheme } from ${JSON.stringify(join(import.meta.dir, "index.ts"))};
+      const primary = (name) => loadTheme(name, "dark").then((colors) => colors.primary.toInts(), (error) => error.message);
+      const errors = [];
+      const themes = (await listThemes((error) => errors.push(error.code))).map((theme) => theme.source + ":" + theme.name);
+      console.log(JSON.stringify(await (async () => { ${body} })()));
+    `
+    const child = Bun.spawn([process.execPath, "--eval", script], { env: { ...process.env, HOME: home }, stdout: "pipe", stderr: "pipe" })
+    const [output, error] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])
+    expect(error).toBe("")
+    return JSON.parse(output)
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+}
+const themeJson = (primary: string) => JSON.stringify({ base: { hue: { interactive: { "200": primary } } }, dark: {} })
+
+test("with no user themes the built-in loads, and the default needs no file", async () => {
+  const result = await inHome(async () => {}, `return { themes, errors, builtin: await primary("opencode"), fallback: await primary("monokai-pro-ristretto") }`)
+  expect(result).toMatchObject({ themes: ["builtin:opencode"], errors: [], fallback: ristretto.primary.toInts() })
+  expect(result.builtin).toBeArrayOfSize(4)
+})
+
+test("a user file named like the default replaces it", async () => {
+  const setup = (config: string) => Bun.write(join(config, "pasode/themes/monokai-pro-ristretto.json"), themeJson("#123456"))
+  expect(await inHome(setup, `return primary("monokai-pro-ristretto")`)).toEqual([18, 52, 86, 255])
+})
+
+test("a symlinked theme loads", async () => {
+  const setup = async (config: string) => {
+    await Bun.write(join(config, "elsewhere/current.json"), themeJson("#123456"))
+    await mkdir(join(config, "pasode/themes"), { recursive: true })
+    await symlink(join(config, "elsewhere/current.json"), join(config, "pasode/themes/omarchy.json"))
+  }
+  expect(await inHome(setup, `return { themes, primary: await primary("omarchy") }`)).toEqual({ themes: ["pasode:omarchy", "builtin:opencode"], primary: [18, 52, 86, 255] })
+})
+
+test("an unreadable theme directory is reported and the other sources still load", async () => {
+  const setup = async (config: string) => {
+    await Bun.write(join(config, "opencode/themes"), "a file, not a directory")
+    await Bun.write(join(config, "pasode/themes/mine.json"), themeJson("#123456"))
+  }
+  const result = await inHome(setup, `return { themes, errors, mine: await primary("mine"), missing: await primary("missing") }`)
+  expect(result).toMatchObject({ themes: ["pasode:mine", "builtin:opencode"], errors: ["ENOTDIR"], mine: [18, 52, 86, 255] })
+  expect(result.missing).toMatch(/^Unknown theme: missing\nENOTDIR/) // it may be in the directory that couldn't be read
+})
+
+test("a broken theme file or dangling symlink fails alone, naming the file", async () => {
+  const setup = async (config: string) => {
+    await Bun.write(join(config, "pasode/themes/broken.json"), "{ not json")
+    await symlink(join(config, "gone.json"), join(config, "pasode/themes/dangling.json"))
+    await Bun.write(join(config, "pasode/themes/mine.json"), themeJson("#123456"))
+  }
+  const result = await inHome(setup, `return { themes, mine: await primary("mine"), broken: await primary("broken"), dangling: await primary("dangling") }`)
+  expect(result).toMatchObject({ themes: ["pasode:broken", "pasode:dangling", "pasode:mine", "builtin:opencode"], mine: [18, 52, 86, 255] })
+  expect(result.broken).toMatch(/^Theme broken \(.*broken\.json\): /)
+  expect(result.dangling).toMatch(/^Theme dangling \(.*dangling\.json\): .*ENOENT/)
 })

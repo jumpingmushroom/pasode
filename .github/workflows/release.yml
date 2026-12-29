@@ -77,6 +77,12 @@ jobs:
           expected=$(node -p 'require("./package.json").version')
           echo "${{ matrix.asset }} --version: $version"
           [ "$version" = "$expected" ] || { echo "::error::${{ matrix.asset }} printed '$version', expected $expected"; exit 1; }
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - name: Themes load in the binary
+        run: bun script/check-binary.ts ./pasode
 
   publish:
     if: github.ref_type == 'tag'

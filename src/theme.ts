@@ -77,6 +77,9 @@ export type ThemeColors = {
 
 const hex = RGBA.fromHex
 
+/** The default theme's name; without a file of that name it is `ristretto` below. */
+export const defaultTheme = "monokai-pro-ristretto"
+
 /** Built-in fallback: your OpenCode theme, monokai-pro-ristretto (dark). */
 export const ristretto: ThemeColors = {
   primary: hex("#a4cff9"),
