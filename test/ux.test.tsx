@@ -329,9 +329,10 @@ test("presence: real focus, the open session and last input are reported the way
   expect(last().appVisible).toBe(true)
   expect(last().lastActivityAt > opened).toBe(true) // coming back is
   ux.clock.offset = 100_000
+  const pressed = Date.now() // read before the key: the clock can tick before the assertion
   ux.screen.mockInput.pressKey("a")
   ux.intervals[0]!()
-  expect(last().lastActivityAt > launched && new Date(last().lastActivityAt).getTime() >= Date.now()).toBe(true)
+  expect(new Date(last().lastActivityAt).getTime()).toBeGreaterThanOrEqual(pressed)
 
   ux.renderer.destroy() // exiting leaves a "not here" behind (the daemon also drops us when the socket closes)
   expect(last().appVisible).toBe(false)
