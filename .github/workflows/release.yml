@@ -1,6 +1,6 @@
 name: release
 
-# Pushing a v* tag tests, builds and publishes that release; /update, `pasode update` and install.sh read its assets.
+# Pushing a v* tag tests, builds and publishes that release in this repository; /update, `pasode update` and install.sh read its assets.
 # Run it by hand (Actions → release → Run workflow) for a dry run that builds and checks the binaries without publishing.
 on:
   push:

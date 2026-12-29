@@ -14,7 +14,7 @@ curl -fsSL https://raw.githubusercontent.com/jumpingmushroom/pasode/main/install
 
 It downloads the latest release's binary for this machine, checks it against the release's `SHA256SUMS`, and renames it
 into `~/.local/bin/pasode` (a running pasode keeps its file), warning if that directory isn't on your `PATH`.
-`PASODE_INSTALL_DIR` picks another directory and `PASODE_VERSION=0.4.0` pins a release (pass them to `sh`, e.g.
+`PASODE_INSTALL_DIR` picks another directory and `PASODE_VERSION=0.4.2` pins a release (pass them to `sh`, e.g.
 `curl -fsSL … | PASODE_INSTALL_DIR=~/bin sh`). Rerunning it updates.
 
 pasode mentions newer releases when it opens; `/update` installs one and restarts into the same session. From the shell,
